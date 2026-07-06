@@ -268,6 +268,18 @@ def extract_text_from_response(response_json: dict) -> str:
     return "\n\n".join(parts).strip()
 
 
+def api_request_headers(api_key: str) -> dict[str, str]:
+    return {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "x-api-key": api_key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+        # Cloudflare 1010 blocks Python-urllib's default User-Agent.
+        "user-agent": "pi-compare-image-prompts/1.0",
+    }
+
+
 def call_messages_api(*, base_url: str, api_key: str, payload: dict) -> dict:
     url = f"{base_url.rstrip('/')}/v1/messages"
     body = json.dumps(payload).encode("utf-8")
@@ -275,11 +287,7 @@ def call_messages_api(*, base_url: str, api_key: str, payload: dict) -> dict:
         url,
         data=body,
         method="POST",
-        headers={
-            "content-type": "application/json",
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-        },
+        headers=api_request_headers(api_key),
     )
     try:
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -288,6 +296,13 @@ def call_messages_api(*, base_url: str, api_key: str, payload: dict) -> dict:
     except urllib.error.HTTPError as err:
         text = err.read().decode("utf-8", errors="replace")
         status = err.code
+        if status == 403 and "1010" in text:
+            raise RuntimeError(
+                f"HTTP {status}: Cloudflare blocked this request (error 1010). "
+                "OpenCode Go rejects Python-urllib's default User-Agent. "
+                "Update to the latest compare-image-prompts.py, or use the Node .mjs script, "
+                "or set a browser-like user-agent header."
+            ) from err
         try:
             detail = json.loads(text)
         except json.JSONDecodeError:

@@ -275,15 +275,22 @@ function extractTextFromResponse(json) {
 	return parts.join("\n\n").trim();
 }
 
+function apiRequestHeaders(apiKey) {
+	return {
+		"content-type": "application/json",
+		accept: "application/json",
+		"x-api-key": apiKey,
+		"anthropic-version": "2023-06-01",
+		"anthropic-dangerous-direct-browser-access": "true",
+		"user-agent": "pi-compare-image-prompts/1.0",
+	};
+}
+
 async function callMessagesApi({ baseUrl, apiKey, payload }) {
 	const url = `${baseUrl.replace(/\/$/, "")}/v1/messages`;
 	const res = await fetch(url, {
 		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			"x-api-key": apiKey,
-			"anthropic-version": "2023-06-01",
-		},
+		headers: apiRequestHeaders(apiKey),
 		body: JSON.stringify(payload),
 	});
 	const text = await res.text();
